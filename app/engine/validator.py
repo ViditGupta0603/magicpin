@@ -136,6 +136,13 @@ def validate(c: Ctx, body: str, *, prior_bodies: list[str] | None = None, first_
     if is_customer and c.cust_name and c.cust_name.lower() not in low:
         r.blockers.append("wrong_addressee")
 
+    # 5d. no weekday-only offer on a weekend trigger (e.g. a Tue-Thu offer on a Saturday IPL match)
+    if (c.trigger.get("payload") or {}).get("is_weeknight") is False:
+        for o in c.active_offers + [x.get("title", "") for x in c.category.get("offer_catalog", [])]:
+            if o and re.search(r"tue|wed|thu|weekday|mon-fri", o, re.I) and o.lower()[:18] in low:
+                r.blockers.append("offer_not_valid_today")
+                break
+
     # 6. repetition
     nb = norm_text(b)
     for pb in prior_bodies or []:
