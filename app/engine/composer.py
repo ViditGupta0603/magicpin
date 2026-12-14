@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 from ..llm import client as llm
 from ..util import canon
@@ -42,6 +43,10 @@ def _facts(c: Ctx) -> dict:
         "trend_signals": cat.get("trend_signals", [])[:3],
     }
     p = c.trigger.get("payload") or {}
+    if p.get("is_weeknight") is False and f["merchant"].get("offers"):
+        # weekend trigger: hide weekday-only offers so the LLM can't recommend them
+        f["merchant"]["offers"] = [o for o in f["merchant"]["offers"]
+                                   if not re.search(r"tue|wed|thu|weekday|mon-fri", str(o.get("title", "")), re.I)]
     ids = {p.get("top_item_id"), p.get("digest_item_id"), p.get("alert_id")} - {None}
     f["digest_items"] = [d for d in cat.get("digest", []) if d.get("id") in ids] or cat.get("digest", [])[:2]
     if c.customer:

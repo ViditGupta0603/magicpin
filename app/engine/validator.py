@@ -142,6 +142,10 @@ def validate(c: Ctx, body: str, *, prior_bodies: list[str] | None = None, first_
             if o and re.search(r"tue|wed|thu|weekday|mon-fri", o, re.I) and o.lower()[:18] in low:
                 r.blockers.append("offer_not_valid_today")
                 break
+        if "offer_not_valid_today" not in r.blockers and any(
+                re.search(r"tue|wed|thu|weekday|mon-fri", o, re.I) and re.search(r"buy\s*1|bogo|b1g1", o, re.I)
+                for o in c.active_offers) and re.search(r"\bb1g1\b|\bbogo\b|buy\s*(1|one)\s*get", low):
+            r.blockers.append("offer_not_valid_today")
 
     # 6. repetition
     nb = norm_text(b)
