@@ -1,51 +1,53 @@
-# Vera Message Engine — magicpin AI Challenge
+# Vera Message Engine
 
-A stateful HTTP bot implementing magicpin's judge contract (`/v1/context`, `/v1/tick`, `/v1/reply`, `/v1/healthz`, `/v1/metadata`, plus `/v1/teardown`). See `PRD.md` for the product spec and `TRD.md` for the design.
+A stateful HTTP bot that composes WhatsApp messages for magicpin merchants (and, on their behalf, their customers), and handles the replies.
+
+**Live:** https://vera-bot-wn8n.onrender.com
+
+## Endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/v1/context` | Store category / merchant / customer / trigger context (versioned: same version = no-op, lower = 409) |
+| POST | `/v1/tick` | Decide which triggers deserve a message now and compose them |
+| POST | `/v1/reply` | Handle a merchant/customer reply: `send`, `wait` or `end` |
+| GET | `/v1/healthz` | Liveness + loaded context counts |
+| GET | `/v1/metadata` | Team and approach |
+| POST | `/v1/teardown` | Clear all state |
 
 ## Approach
 
-**Code decides, the LLM writes, code verifies.**
+1. **Decide in code.** Triggers are filtered (suppression key, opt-out, consent, per-recipient spacing) and ranked by urgency and expiry. For each trigger kind, a strategy picks the single strongest signal (e.g. calls −50% vs baseline, a research item matched to the merchant's own patient cohort, a weekend IPL match → push delivery, not dine-in).
+2. **Write.** A grounded template produces a complete draft in the merchant's language (Hindi-English mix when `hi` is in their languages). The LLM rewrites it using only a fact sheet built from the pushed context.
+3. **Verify.** Every number and ₹ amount must exist in the context. Taboo words, URLs, multiple CTAs, repeats and offers not valid on that day are rejected. A rejected rewrite falls back to the template, so every response is valid and on time.
 
-1. **Decide (deterministic).** The planner filters triggers by expiry, suppression key, opt-out, consent and per-recipient fatigue, then ranks them by urgency, time to expiry and how grounded the payload is. For each pick, a per-kind strategy chooses *one* primary signal (e.g. calls −50% vs baseline 12; a JIDA item matched to the merchant's 124 high-risk adult patients) and a compulsion lever.
-2. **Write.** A grounded template produces a complete, valid draft in the merchant's language (Hinglish when `hi` is in their languages). If an LLM is configured, it rewrites the draft using **only** a fact sheet built from the four contexts.
-3. **Verify.** Every number in the output must trace back to the context (with `0.021 ↔ 2.1%` and `2,100 ↔ 2100` normalisation). The validator also blocks taboo vocabulary, URLs, a second CTA, and repeats. A failed LLM output falls back to the template, so every response is valid and on time (25 s tick deadline).
+Replies go through a rule-based classifier (English + Hinglish):
+- **Auto-replies:** detected per merchant; one nudge → wait → end.
+- **Commitment:** switches straight to action.
+- **Opt-out:** ends the conversation and suppresses future sends.
+- **Abuse:** gets one apology.
+- **Off-topic asks:** declined and redirected.
+- **"Later":** waits.
+- **Customer slot choices:** confirmed as the merchant.
 
-Conversations use a rule-based classifier (English + Hinglish) and a policy layer:
-- **Auto-reply:** detected per merchant across conversations; one owner nudge → wait 24 h → end.
-- **Commit / accept:** switches to action mode immediately, with no qualifying questions.
-- **Opt-out:** end and suppress further messages.
-- **Hostile:** one apology with an opt-out path.
-- **Off-topic:** honest decline + redirect.
-- **Defer:** wait.
-- **Customer slot choice:** confirmed as the merchant.
+**Model:** Gemini flash-lite models in rotation (`LLM_MODEL` is a comma-separated priority list). Each model has its own per-minute budget and a cooldown on quota or overload errors. Temperature is 0 and identical inputs are cached, so outputs are deterministic.
 
 ## Run locally
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env          # add LLM_PROVIDER + LLM_API_KEY
-python tools/pick_model.py    # Gemini: finds the models your key can use, writes LLM_MODEL to .env
-python challenge/dataset/generate_dataset.py --seed-dir challenge/dataset --out data/expanded
-pytest -q                     # contract + replay-scenario tests (no LLM needed)
-python tools/gen_submission.py            # 30 test pairs -> out/submission.jsonl + out/submission_review.md
-uvicorn app.main:app --port 8080          # then point challenge/judge_simulator.py at http://localhost:8080
+# .env: LLM_PROVIDER=gemini, LLM_API_KEY=..., LLM_MODEL=gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-flash-lite-latest
+uvicorn app.main:app --port 8080
 ```
 
-## Layout
+Without an LLM key it runs entirely on the deterministic templates.
 
-- `app/main.py` — API
-- `app/store.py` — versioned context + conversation state
-- `app/engine/` — planner, per-kind strategies (`templates.py`), LLM composer, validator
-- `app/conversation/` — classifier + policy
-- `app/llm/client.py` — Anthropic / OpenAI / Gemini adapter, temperature 0, cache, circuit breaker
-- `tools/gen_submission.py` — 30-pair harness
+## Deploy
+
+`render.yaml` deploys a single-worker Docker service on Render. State is in memory, so the service must not be redeployed or allowed to sleep during evaluation (auto-deploy is off; ping `/v1/healthz` every 10 minutes).
 
 ## Trade-offs
 
-- Templates first, LLM second: slightly less fluent copy without an LLM, but zero hallucination risk and no timeout risk.
-- In-memory state with a single worker: simplest correct option for a 60-minute test. It needs an always-on host with no redeploys during the window.
-- Consent: any non-empty consent scope counts as contactable, because the dataset's customer triggers rarely match the consent labels exactly.
-
-## What extra context would help most
-
-Real open appointment slots for every customer trigger, merchant review counts and ratings for all merchants, and the merchant's own past campaign results (which offers converted).
+- Templates first, LLM second: slightly plainer copy when the LLM is unavailable, but no invented facts and no timeouts.
+- In-memory state with a single worker: simplest correct design for a time-boxed evaluation.
+- Expired triggers are deprioritised rather than dropped, because the caller listing a trigger as available is the stronger signal.

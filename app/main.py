@@ -1,4 +1,4 @@
-"""FastAPI entrypoint — implements the magicpin judge contract (testing brief §2)."""
+"""FastAPI entrypoint: /v1/context, /v1/tick, /v1/reply, /v1/healthz, /v1/metadata, /v1/teardown."""
 from __future__ import annotations
 
 import asyncio

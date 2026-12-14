@@ -31,7 +31,7 @@ class ContextStore:
 
     # -- writes -------------------------------------------------------------
     def put(self, scope: str, context_id: str, version: int, payload: dict) -> tuple[int, dict]:
-        """Returns (http_status, body) per the testing brief §2.1."""
+        """Returns (http_status, body): new/higher version stored, same version no-op, lower version 409."""
         cur = self.data[scope].get(context_id)
         if cur is not None:
             if version == cur.version:

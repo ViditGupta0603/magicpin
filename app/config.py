@@ -1,4 +1,4 @@
-"""Runtime configuration, read from environment variables (see .env.example)."""
+"""Runtime configuration, read from environment variables (or a local .env file)."""
 from __future__ import annotations
 
 import os
@@ -46,9 +46,9 @@ class Settings:
     MAX_BOT_TURNS = int(_env("MAX_BOT_TURNS", "5"))
 
     # Metadata
-    TEAM_NAME = _env("TEAM_NAME", "Team Vera")
-    TEAM_MEMBERS = [m.strip() for m in _env("TEAM_MEMBERS", "Your Name").split(",") if m.strip()]
-    CONTACT_EMAIL = _env("CONTACT_EMAIL", "you@example.com")
+    TEAM_NAME = _env("TEAM_NAME", "Vidit")
+    TEAM_MEMBERS = [m.strip() for m in _env("TEAM_MEMBERS", "Vidit").split(",") if m.strip()]
+    CONTACT_EMAIL = _env("CONTACT_EMAIL", "vidit.gupta.ug23@nsut.ac.in")
     BOT_VERSION = _env("BOT_VERSION", "0.1.0")
     SUBMITTED_AT = _env("SUBMITTED_AT", "2026-12-14T00:00:00Z")
     DEBUG_ENDPOINTS = _env("DEBUG_ENDPOINTS", "false").lower() == "true"

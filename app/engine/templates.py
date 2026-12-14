@@ -1,6 +1,6 @@
 """Deterministic, grounded message composer — one strategy per trigger kind.
 
-This is both the always-available fallback and the 'brief' the LLM improves on.
+Used as the fallback message and as the draft the LLM rewrites.
 Every fact used comes from the 4 contexts (or is computed here and registered via ctx.derive).
 """
 from __future__ import annotations

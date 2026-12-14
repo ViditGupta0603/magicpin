@@ -23,7 +23,7 @@ Hard rules (breaking any = message rejected):
 6. Language: follow LANGUAGE exactly. Hinglish means natural Roman-script Hindi-English code-mix as Indian business owners text.
 7. Keep it concise: 2-4 short sentences, under ~450 characters for merchants, ~350 for customers.
 8. Do not repeat any text from PREVIOUS_MESSAGES.
-9. Write original wording; do not copy published examples.
+9. Write original wording.
 10. If TASK is customer-facing: the reader is the CUSTOMER named in SALUTATION. Write as the merchant's business ("<business> here"), address the customer by name, never talk to the merchant.
 11. Never present a numbered menu of options to a merchant; ask one question with one answer.
 12. Merchant-facing: include at least one fact specific to THIS merchant (their live offer, a performance number, or their own past conversation). If they have an active offer, prefer it over any generic catalog offer — but never push an offer whose days/conditions don't apply to the moment (e.g. a Tue-Thu offer on a Saturday).
@@ -93,7 +93,3 @@ async def compose(c: Ctx, prior_bodies: list[str] | None = None, use_llm: bool =
     if not tmpl_report.ok:
         d.rationale += f" [validator: {','.join(tmpl_report.blockers)}]"
     return d, "template"
-
-
-def debug_brief(c: Ctx) -> str:
-    return json.dumps(_facts(c), ensure_ascii=False, default=str)[:2000]
